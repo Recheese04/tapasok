@@ -19,6 +19,30 @@ import { logRejectedTap } from "@/features/attendance/live";
 // first firmware; it means the tap was taken for registration). sessionId is not needed for that tap.
 const bodySchema = z.object({ sessionId: z.uuid().optional(), cardUid: z.string().trim().regex(/^[0-9A-Fa-f:\- ]{4,30}$/) });
 
+// Pre-flight lookup so an RFID terminal can cache the currently active session ID (and server clock) before going offline.
+export async function GET(request: Request) {
+  const auth = request.headers.get("authorization");
+  const key = auth?.startsWith("Bearer ") ? auth.slice(7).trim() : request.headers.get("x-device-key");
+  const device = await authenticateDevice(key);
+  if (!device) return NextResponse.json({ ok: false, code: "unauthorized", message: "Unknown or revoked device." }, { status: 401 });
+
+  const serverTime = Math.floor(Date.now() / 1000);
+  const open = await openSessionsFor(device.organizationId);
+  if (open.length === 0) {
+    return NextResponse.json({ ok: false, code: "no_open_session", serverTime });
+  }
+  if (open.length > 1) {
+    const names = open.map((s) => `${s.event.title} (${s.label})`).join(", ");
+    return NextResponse.json({ ok: false, code: "several_open_sessions", message: `More than one session is open: ${names}.`, serverTime });
+  }
+  return NextResponse.json({
+    ok: true,
+    sessionId: open[0].id,
+    session: `${open[0].event.title} · ${open[0].label}`,
+    serverTime,
+  });
+}
+
 export async function POST(request: Request) {
   const auth = request.headers.get("authorization");
   const key = auth?.startsWith("Bearer ") ? auth.slice(7).trim() : request.headers.get("x-device-key");

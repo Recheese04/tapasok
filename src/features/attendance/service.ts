@@ -44,7 +44,7 @@ async function loadSession(sessionId: string) {
  */
 export async function recordAttendance(opts: {
   sessionId: string; userId: string; source: Exclude<AttendanceSource, "MANUAL" | "SYSTEM">;
-  operatorId?: string | null; now?: Date;
+  operatorId?: string | null; now?: Date; offlineSync?: boolean;
 }): Promise<AttendanceResult> {
   const now = opts.now ?? new Date();
   const session = await loadSession(opts.sessionId);
@@ -52,7 +52,7 @@ export async function recordAttendance(opts: {
   const { event } = session;
   if (event.status !== "PUBLISHED") return { ok: false, reason: "closed" };
   if (session.finalizedAt) return { ok: false, reason: "finalized" };
-  if (!session.active) return { ok: false, reason: "inactive" };
+  if (!opts.offlineSync && !session.active) return { ok: false, reason: "inactive" };
   if (now < session.opensAt || now > session.closesAt) return { ok: false, reason: "closed" };
 
   const user = await db.user.findUnique({ where: { id: opts.userId }, select: { id: true, firstName: true, lastName: true, status: true } });
@@ -68,7 +68,13 @@ export async function recordAttendance(opts: {
         },
       }),
       db.auditLog.create({
-        data: { actorUserId: opts.operatorId ?? user.id, action: "attendance.record", targetType: "session", targetId: session.id, metadata: { attendeeId: user.id, status, source: opts.source } },
+        data: {
+          actorUserId: opts.operatorId ?? user.id,
+          action: "attendance.record",
+          targetType: "session",
+          targetId: session.id,
+          metadata: { attendeeId: user.id, status, source: opts.source, ...(opts.offlineSync ? { offlineSync: true } : {}) },
+        },
       }),
     ]);
   } catch (e) {
@@ -139,6 +145,19 @@ export function openSessionsFor(organizationId: string, now = new Date()) {
   });
 }
 
+/**
+ * Sessions of the terminal's organization whose open/close window covered `at` (published, not finalized).
+ * Used when syncing offline RFID taps that did not store a sessionId; does not require `active: true` because
+ * an officer may have deactivated the scanner after the event before the terminal came back online.
+ */
+export function sessionsOpenAt(organizationId: string, at: Date) {
+  return db.eventSession.findMany({
+    where: { finalizedAt: null, opensAt: { lte: at }, closesAt: { gte: at }, event: { organizationId, status: "PUBLISHED" } },
+    orderBy: { opensAt: "asc" }, take: 5,
+    select: { id: true, label: true, event: { select: { title: true } } },
+  });
+}
+
 /** Method A: a registered RFID terminal reports a card UID. Authentication of the device is the caller's job. */
 export async function rfidTap(device: { id: string; organizationId: string }, sessionId: string, cardUid: string, now = new Date()): Promise<AttendanceResult> {
   const session = await db.eventSession.findUnique({ where: { id: sessionId }, select: { event: { select: { organizationId: true } } } });
@@ -146,6 +165,15 @@ export async function rfidTap(device: { id: string; organizationId: string }, se
   const profile = await db.studentProfile.findUnique({ where: { rfidUid: cardUid.trim().toUpperCase() }, select: { userId: true } });
   if (!profile) return { ok: false, reason: "unknown_card" };
   return recordAttendance({ sessionId, userId: profile.userId, source: "RFID", now });
+}
+
+/** Offline sync variant of rfidTap: evaluates the tap against its recorded timestamp and allows syncing after deactivation (before finalization). */
+export async function rfidSyncTap(device: { id: string; organizationId: string }, sessionId: string, cardUid: string, scannedAt: Date): Promise<AttendanceResult> {
+  const session = await db.eventSession.findUnique({ where: { id: sessionId }, select: { event: { select: { organizationId: true } } } });
+  if (!session || session.event.organizationId !== device.organizationId) return { ok: false, reason: "not_found" };
+  const profile = await db.studentProfile.findUnique({ where: { rfidUid: cardUid.trim().toUpperCase() }, select: { userId: true } });
+  if (!profile) return { ok: false, reason: "unknown_card" };
+  return recordAttendance({ sessionId, userId: profile.userId, source: "RFID", now: scannedAt, offlineSync: true });
 }
 
 // ------------------------------------------------------------------ officer management

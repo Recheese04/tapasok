@@ -38,6 +38,7 @@ The `tapasok_rfid` folder is the Arduino sketch for the attendance card reader. 
 3. Choose these settings:
    - *Tools > Board*: **NodeMCU 1.0 (ESP-12E Module)**
    - *Tools > CPU Frequency*: **160 MHz** (makes the secure connection faster)
+   - *Tools > Flash Size*: **4MB (FS:1MB OTA:~1019KB)** (or any option with at least 1MB FS for offline storage)
    - the board's COM port
 4. Upload, then open the Serial Monitor at **115200** baud with line ending **Newline**.
 
@@ -75,17 +76,24 @@ The terminal uses the one session of its organization that is open right now. If
 `NO ATTENDANCE OPEN`. If two are open at the same time it refuses and names them; close the one not in use. It never guesses.
 
 Optional, for whoever manages the terminal: `session <link>` in the Serial Monitor pins the terminal to one session, and
-`session clear` returns it to automatic. Other commands: `status` and `help`.
+`session clear` returns it to automatic. Other commands: `queue`, `sync`, `clearqueue`, `status`, and `help`.
+
+## 6. Offline mode & auto-sync (no Wi-Fi at the venue)
+
+1. **Before going to the venue (recommended):** Open the session in Tapasok and power the terminal on a **powerbank** while near Wi-Fi/hotspot for ~5 seconds so it caches the active session and exact time.
+2. **At the venue (offline):** Keep it powered on the powerbank and scan cards normally. Every tap is saved to the NodeMCU's built-in flash memory (**LittleFS**) with a **1 medium + 1 short** LED blink. Even if you boot completely offline at the venue, it records each tap's uptime and back-calculates the exact tap time once Wi-Fi connects (as long as power stays on).
+3. **After the event:** Bring the terminal back to Wi-Fi (or turn on a phone hotspot). It automatically uploads all saved taps to `/api/rfid/sync`, grades `PRESENT` vs `LATE` using the original tap times, and clears its queue once confirmed. Finalize the session in Tapasok *after* syncing.
 
 ## What the terminal shows
 
 | Result | Serial Monitor | Blue onboard LED |
 |---|---|---|
-| Recorded | `RECORDED (PRESENT): Juan` or `(LATE)` | 1 long |
-| Already recorded | `ALREADY RECORDED for this session.` | 2 short |
+| Recorded (online) | `RECORDED (PRESENT): Juan` or `(LATE)` | 1 long |
+| Saved offline | `SAVED OFFLINE ... [queued: N]` | 1 medium + 1 short |
+| Already recorded / already queued | `ALREADY RECORDED for this session.` / `ALREADY QUEUED OFFLINE` | 2 short |
 | Card read for registration | `CARD READ FOR REGISTRATION (Juan)` (confirm it on the website) | 3 short |
 | Refused | `UNKNOWN CARD`, `NO ATTENDANCE OPEN`, `NOT RECORDED: <reason>`, `REFUSED: the device key…` | 5 fast |
-| Network problem | `NOT SENT: network or server problem` | 10 very fast |
+| Storage/network error | `Offline storage unavailable` | 10 very fast |
 
 If a tap fails because of the network, the terminal retries up to 3 times. It can't record a student twice, because
 the server keeps one record per student per session. Tapping the same card again within 2 seconds is ignored.
