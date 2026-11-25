@@ -150,7 +150,7 @@ export async function setSystemAdminAction(_prev: UserFormState, fd: FormData): 
 
 const positionSchema = z.object({
   userId: uuid, organizationId: uuid,
-  role: z.enum(["PRESIDENT", "SECRETARY", "TREASURER", "AUDITOR", "OFFICER", "ADVISER", "MEMBER"]),
+  role: z.enum(["PRESIDENT", "VICE_PRESIDENT", "SECRETARY", "TREASURER", "AUDITOR", "OFFICER", "ADVISER", "MEMBER"]),
   title: z.string().trim().max(60).transform((v) => v || null),
 });
 

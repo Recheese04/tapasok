@@ -49,13 +49,14 @@ export async function getOrganizationForViewer(user: AuthUser, id: string, filte
       ...(level === "full" ? [{ email: { contains: q, mode: "insensitive" as const } }] : []),
     ] }] } : {}),
   };
+  const canManageRfid = admin || canOrg(user, "devices.manage", id);
   const [members, memberCount] = level === "none" ? [[], 0] : await Promise.all([
     db.organizationMember.findMany({
       where: { organizationId: id, endedAt: null, ...(filter.role ? { role: filter.role } : {}), user: userWhere },
       orderBy: [{ role: "asc" }, { startedAt: "asc" }],
       select: {
         id: true, role: true, title: true, startedAt: true,
-        user: { select: { firstName: true, lastName: true, status: true, email: level === "full", studentProfile: { select: { studentNumber: true, yearLevel: true, course: true, program: { select: { code: true } } } } } },
+        user: { select: { id: true, firstName: true, lastName: true, status: true, email: level === "full", studentProfile: { select: { studentNumber: true, yearLevel: true, course: true, rfidUid: canManageRfid, program: { select: { code: true } } } } } },
       },
     }),
     db.organizationMember.count({ where: { organizationId: id, endedAt: null } }),

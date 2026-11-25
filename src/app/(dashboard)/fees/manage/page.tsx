@@ -79,6 +79,7 @@ export default async function ManageFeesPage({ searchParams }: { searchParams: P
           // Treasurer needs only a name, student number, program and year level to do the job, not contact details.
           user: { select: { firstName: true, lastName: true, studentProfile: { select: { studentNumber: true, yearLevel: true, course: true, program: { select: { code: true } } } } } },
           semester: { select: { name: true, schoolYear: { select: { label: true } } } },
+          consequence: { select: { reason: true, event: { select: { title: true } }, session: { select: { label: true } } } },
           ...feeInclude,
         },
       }),
@@ -187,7 +188,16 @@ export default async function ManageFeesPage({ searchParams }: { searchParams: P
                 return (
                   <tr key={f.id}>
                     <Td>{f.user.lastName}, {f.user.firstName}<div className="text-xs text-muted">{[f.user.studentProfile?.studentNumber, f.user.studentProfile?.program?.code ?? f.user.studentProfile?.course, f.user.studentProfile?.yearLevel ? `Year ${f.user.studentProfile.yearLevel}` : null].filter(Boolean).join(" · ")}</div></Td>
-                    <Td>{f.title}<div className="text-xs text-muted">{KIND[f.kind]}{f.semester ? ` · ${f.semester.schoolYear.label} ${f.semester.name}` : ""}</div></Td>
+                    <Td>
+                      {f.title}
+                      <div className="text-xs text-muted">{KIND[f.kind]}{f.semester ? ` · ${f.semester.schoolYear.label} ${f.semester.name}` : ""}</div>
+                      {f.consequence && (
+                        <div className="mt-0.5 text-xs text-amber-800">
+                          Reason: {f.consequence.reason}
+                          {f.consequence.event ? ` (${f.consequence.event.title}${f.consequence.session ? ` · ${f.consequence.session.label}` : ""})` : ""}
+                        </div>
+                      )}
+                    </Td>
                     <Td>{formatDate(f.createdAt)}{f.payments.find((p) => p.status === "CONFIRMED" && !p.voidedAt) && <div className="text-xs text-muted">Last paid {formatDate(f.payments.find((p) => p.status === "CONFIRMED" && !p.voidedAt)!.paidAt)}</div>}</Td>
                     <Td>{D(f.amountDue)}</Td><Td>{D(l.adjustments)}</Td><Td>{D(l.paid)}</Td><Td>{D(l.balance)}</Td>
                     <Td><Badge tone={TONE[l.status]}>{LEDGER_STATUSES.find(([k]) => k === l.status)?.[1] ?? l.status}</Badge></Td>

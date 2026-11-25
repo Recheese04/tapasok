@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Link from "next/link";
 import { loginAction, type LoginState } from "./actions";
 
 const initialState: LoginState = {};
@@ -36,7 +37,10 @@ export function LoginForm({ next }: { next?: string }) {
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="password" className="text-sm font-semibold">Password</label>
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor="password" className="text-sm font-semibold">Password</label>
+          <Link href="/forgot-password" className="text-xs font-semibold text-primary hover:underline">Forgot password?</Link>
+        </div>
         <div className={`${field} ${state.fieldErrors?.password ? "border-danger" : "border-border"}`}>
           {glyph("M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9.5h-13V11Z")}
           <input
@@ -65,7 +69,7 @@ export function LoginForm({ next }: { next?: string }) {
 
       <div className="flex flex-col gap-2 rounded-2xl border border-border bg-[#faf9fd] p-4 text-sm text-muted">
         <p><span className="font-semibold text-foreground">New here?</span> Open the setup link your administrator sent you to choose a password.</p>
-        <p><span className="font-semibold text-foreground">Forgot your password?</span> Ask your administrator for a new setup link.</p>
+        <p><span className="font-semibold text-foreground">Forgot your password?</span> <Link href="/forgot-password" className="font-semibold text-primary hover:underline">Send a reset link to your email</Link>.</p>
       </div>
     </form>
   );

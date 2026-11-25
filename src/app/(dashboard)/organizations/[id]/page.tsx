@@ -22,8 +22,10 @@ import { ConfirmButton } from "@/components/shared/confirm-button";
 import { ModalButton } from "@/components/shared/modal";
 import { actionDanger, Badge, Card, Notice, Page, PageHeader, secondaryButton } from "@/components/shared/ui";
 import { formatDate } from "@/lib/format";
+import { db } from "@/lib/database/client";
 import { JoinCodeManager } from "@/features/organizations/join-code-manager";
 import { getLatestJoinCode, joinCodeStatus } from "@/features/organizations/join-codes";
+import { RfidPanel } from "@/features/users/rfid-panel";
 
 // Signed-in page: it validates the session cookie against the database and loads data scoped to the person on every
 // request, so it cannot be prerendered or shared. The layout and loading.tsx stream the frame and a skeleton while it
@@ -35,7 +37,7 @@ const initials = (f: string, l: string) => `${f[0] ?? ""}${l[0] ?? ""}`.toUpperC
 
 type Sp = { q?: string; yl?: string; account?: string; role?: string };
 const ACCOUNT = { ACTIVE: ["Active", "green"], INVITED: ["Not set up yet", "amber"], DISABLED: ["Disabled", "gray"] } as const;
-const ROLES = ["PRESIDENT", "SECRETARY", "TREASURER", "AUDITOR", "OFFICER", "ADVISER", "MEMBER"] as const;
+const ROLES = ["PRESIDENT", "VICE_PRESIDENT", "SECRETARY", "TREASURER", "AUDITOR", "OFFICER", "ADVISER", "MEMBER"] as const;
 
 export default async function OrganizationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Sp> }) {
   const user = await requireUser();
@@ -54,16 +56,22 @@ export default async function OrganizationPage({ params, searchParams }: { param
   if (!org) notFound();
 
   const admin = isSystemAdmin(user);
-  const canManageMembers = org.status === "ACTIVE" && hasOrgRole(user, id, ["PRESIDENT"]);
+  const canManageMembers = org.status === "ACTIVE" && hasOrgRole(user, id, ["PRESIDENT", "VICE_PRESIDENT"]);
+  const canManageRfid = org.status === "ACTIVE" && (admin || canOrg(user, "devices.manage", id));
   // The Adviser may designate officers (change positions among Member and the officer positions), nothing else.
   const canDesignate = !canManageMembers && org.status === "ACTIVE" && canOrg(user, "officers.designate", id);
   const designatable = DESIGNATABLE_ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }));
   const latestCode = canManageMembers ? await getLatestJoinCode(id) : null;
   const canReview = org.status === "ACTIVE" && canOrg(user, "joinrequests.review", id);
-  const [requests, decided] = canReview ? await Promise.all([pendingRequests(id), recentDecisions(id)]) : [[], []];
+  const [requests, decided, orgDevices] = await Promise.all([
+    canReview ? pendingRequests(id) : [],
+    canReview ? recentDecisions(id) : [],
+    canManageRfid ? db.scannerDevice.findMany({ where: { organizationId: id, active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, lastSeenAt: true } }) : [],
+  ]);
+  const rfidDevices = orgDevices.map((d) => ({ id: d.id, name: d.name, organization: org.name, lastSeenAt: d.lastSeenAt?.toISOString() ?? null }));
   const noAdviser = admin ? await missingAdviser(id) : false;
   const tree = admin ? await academicTree() : [];
-  const assignable = (["MEMBER", "OFFICER", "SECRETARY", "TREASURER", "AUDITOR", ...(admin ? ["ADVISER", "PRESIDENT"] : [])] as OrganizationRole[]).map((r) => ({ value: r, label: ROLE_LABEL[r] }));
+  const assignable = (["MEMBER", "OFFICER", "SECRETARY", "TREASURER", "AUDITOR", "VICE_PRESIDENT", ...(admin ? ["ADVISER", "PRESIDENT"] : [])] as OrganizationRole[]).map((r) => ({ value: r, label: ROLE_LABEL[r] }));
 
   return (
     <Page>
@@ -147,7 +155,7 @@ export default async function OrganizationPage({ params, searchParams }: { param
                     <th scope="col" className="px-4 py-3 font-semibold">Position</th>
                     <th scope="col" className="px-4 py-3 font-semibold">Member since</th>
                     <th scope="col" className="px-4 py-3 font-semibold">Status</th>
-                    {(canManageMembers || canDesignate) && <th scope="col" className="px-4 py-3 text-right font-semibold">Actions</th>}
+                    {(canManageMembers || canDesignate || canManageRfid) && <th scope="col" className="px-4 py-3 text-right font-semibold">Actions</th>}
                   </tr>
                 </thead>
                 <tbody className="[&>tr:hover]:bg-primary-soft/30">
@@ -167,28 +175,31 @@ export default async function OrganizationPage({ params, searchParams }: { param
                         <td className="px-4 py-3"><Badge tone={privileged ? "purple" : m.role === "MEMBER" ? "gray" : "green"}>{m.title ? `${m.title} (${ROLE_LABEL[m.role]})` : ROLE_LABEL[m.role]}</Badge></td>
                         <td className="px-4 py-3 whitespace-nowrap text-muted">{formatDate(m.startedAt)}</td>
                         <td className="px-4 py-3"><Badge tone={ACCOUNT[m.user.status][1]}>{ACCOUNT[m.user.status][0]}</Badge></td>
-                        {canDesignate && (
+                        {(canManageMembers || canDesignate || canManageRfid) && (
                           <td className="px-4 py-3">
-                            <div className="flex items-center justify-end gap-2">
-                              {DESIGNATABLE_ROLES.includes(m.role)
-                                ? <ChangePositionButton organizationId={org.id} membershipId={m.id} name={name} role={m.role} roles={designatable} />
-                                : <span className="text-xs text-muted">Set by an administrator</span>}
-                            </div>
-                          </td>
-                        )}
-                        {canManageMembers && (
-                          <td className="px-4 py-3">
-                            <div className="flex items-center justify-end gap-2">
-                              {(admin || !privileged) ? (
-                                <>
-                                  <ChangePositionButton organizationId={org.id} membershipId={m.id} name={name} role={m.role} roles={assignable} />
-                                  <form action={endMembershipAction}>
-                                    <input type="hidden" name="organizationId" value={org.id} />
-                                    <input type="hidden" name="membershipId" value={m.id} />
-                                    <ConfirmButton title="Remove from organization?" confirmLabel="Remove" message={`Remove ${name} from ${org.name}? The membership is ended and kept in history.`} className={actionDanger}>Remove</ConfirmButton>
-                                  </form>
-                                </>
-                              ) : <span className="text-xs text-muted">Set by an administrator</span>}
+                            <div className="flex flex-wrap items-center justify-end gap-2">
+                              {canManageRfid && m.user.studentProfile && (
+                                <ModalButton label={m.user.studentProfile.rfidUid ? "RFID" : "+ RFID"} variant="link" title={`RFID card — ${name}`} description={org.name} size="lg">
+                                  <RfidPanel userId={m.user.id} student={{ name, studentNumber: m.user.studentProfile.studentNumber }} current={m.user.studentProfile.rfidUid ?? null} devices={rfidDevices} />
+                                </ModalButton>
+                              )}
+                              {canDesignate && (
+                                DESIGNATABLE_ROLES.includes(m.role)
+                                  ? <ChangePositionButton organizationId={org.id} membershipId={m.id} name={name} role={m.role} roles={designatable} />
+                                  : <span className="text-xs text-muted">Set by an administrator</span>
+                              )}
+                              {canManageMembers && (
+                                (admin || !privileged) ? (
+                                  <>
+                                    <ChangePositionButton organizationId={org.id} membershipId={m.id} name={name} role={m.role} roles={assignable} />
+                                    <form action={endMembershipAction}>
+                                      <input type="hidden" name="organizationId" value={org.id} />
+                                      <input type="hidden" name="membershipId" value={m.id} />
+                                      <ConfirmButton title="Remove from organization?" confirmLabel="Remove" message={`Remove ${name} from ${org.name}? The membership is ended and kept in history.`} className={actionDanger}>Remove</ConfirmButton>
+                                    </form>
+                                  </>
+                                ) : <span className="text-xs text-muted">Set by an administrator</span>
+                              )}
                             </div>
                           </td>
                         )}

@@ -63,7 +63,7 @@ export function SystemAdminPanel({ userId, isAdmin, isSelf, status }: { userId: 
   );
 }
 
-const POSITIONS: [string, string][] = [["MEMBER", "Member"], ["OFFICER", "Officer"], ["SECRETARY", "Secretary"], ["TREASURER", "Treasurer"], ["AUDITOR", "Auditor"], ["ADVISER", "Adviser"], ["PRESIDENT", "President"]];
+const POSITIONS: [string, string][] = [["MEMBER", "Member"], ["OFFICER", "Officer"], ["SECRETARY", "Secretary"], ["TREASURER", "Treasurer"], ["AUDITOR", "Auditor"], ["VICE_PRESIDENT", "Vice President"], ["ADVISER", "Adviser"], ["PRESIDENT", "President"]];
 const TITLES = ["Vice President", "Attendance Officer", "Public Relations Officer", "Business Manager", "Assistant Secretary", "Assistant Treasurer"];
 
 /** Adds a membership/position in one organization. The person's other memberships and their account are unchanged. */

@@ -65,10 +65,10 @@ export async function setOrganizationStatusAction(formData: FormData) {
   });
 }
 
-/** Re-runs the explicitly configured academic mapping (admin or the organization's president). */
+/** Re-runs the explicitly configured academic mapping (admin or the organization's president / vice president). */
 export async function syncMembersAction(formData: FormData) {
   const id = membershipIdSchema.shape.organizationId.parse(formData.get("organizationId"));
-  const actor = await assertOrgRole(id, ["PRESIDENT"]);
+  const actor = await assertOrgRole(id, ["PRESIDENT", "VICE_PRESIDENT"]);
   await syncOrganizationMembers(id, actor.id);
 }
 
@@ -79,7 +79,7 @@ export async function addMemberAction(_prev: FormState, formData: FormData): Pro
   if (!parsed.success) return { fieldErrors: fieldErrorsOf(parsed.error) };
   const { organizationId, email, role, title } = parsed.data;
 
-  const actor = await assertOrgRole(organizationId, ["PRESIDENT"]);
+  const actor = await assertOrgRole(organizationId, ["PRESIDENT", "VICE_PRESIDENT"]);
   const target = await db.user.findUnique({ where: { email }, select: { id: true, status: true } });
   if (!target || target.status === "DISABLED") return { fieldErrors: { email: "No active account with this email." } };
   const res = await createMembership({ actorId: actor.id, canAssignPrivileged: isSystemAdmin(actor), organizationId, userId: target.id, role, title });
@@ -91,7 +91,7 @@ export async function endMembershipAction(formData: FormData) {
   const { organizationId, membershipId } = membershipIdSchema.parse({
     organizationId: formData.get("organizationId"), membershipId: formData.get("membershipId"),
   });
-  const actor = await assertOrgRole(organizationId, ["PRESIDENT"]);
+  const actor = await assertOrgRole(organizationId, ["PRESIDENT", "VICE_PRESIDENT"]);
 
   // Look the row up by both ids so a forged organizationId cannot reach another organization's member.
   const membership = await db.organizationMember.findFirst({ where: { id: membershipId, organizationId, endedAt: null } });
@@ -106,16 +106,16 @@ export async function endMembershipAction(formData: FormData) {
 
 /**
  * Changing a position ends the old assignment and starts a new one, so officer history is preserved.
- * Who may do it: System Admin (any position), the President (any position except President/Adviser), and the Adviser
- * (officers.designate: only between Member, Officer, Secretary, Treasurer and Auditor, in their own organization).
+ * Who may do it: System Admin (any position), the President / Vice President (any position except President/Adviser), and the Adviser
+ * (officers.designate: only between Member, Officer, Secretary, Treasurer, Auditor and Vice President, in their own organization).
  */
 export async function changeMemberRoleAction(formData: FormData): Promise<{ error?: string }> {
   const { organizationId, membershipId } = membershipIdSchema.parse({
     organizationId: formData.get("organizationId"), membershipId: formData.get("membershipId"),
   });
-  const role = z.enum(["PRESIDENT", "SECRETARY", "TREASURER", "AUDITOR", "OFFICER", "ADVISER", "MEMBER"]).parse(formData.get("role")) as OrganizationRole;
+  const role = z.enum(["PRESIDENT", "VICE_PRESIDENT", "SECRETARY", "TREASURER", "AUDITOR", "OFFICER", "ADVISER", "MEMBER"]).parse(formData.get("role")) as OrganizationRole;
   const user = await requireUser();
-  const manager = hasOrgRole(user, organizationId, ["PRESIDENT"]); // includes System Admin
+  const manager = hasOrgRole(user, organizationId, ["PRESIDENT", "VICE_PRESIDENT"]); // includes System Admin
   const actor = manager ? user : await assertOrgPermission("officers.designate", organizationId);
 
   const current = await db.organizationMember.findFirst({ where: { id: membershipId, organizationId, endedAt: null } });

@@ -40,7 +40,7 @@ export async function generateJoinCodeAction(_prev: JoinCodeState, formData: For
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
   const { organizationId, expiresOn, maxUses } = parsed.data;
 
-  const actor = await assertOrgRole(organizationId, ["PRESIDENT"]);
+  const actor = await assertOrgRole(organizationId, ["PRESIDENT", "VICE_PRESIDENT"]);
   const result = await createJoinCode(actor.id, organizationId, {
     expiresAt: expiresOn ? new Date(`${expiresOn}T23:59:59`) : null,
     maxUses: maxUses ? Number(maxUses) : null,
@@ -54,7 +54,7 @@ export async function revokeJoinCodeAction(_prev: JoinCodeState, formData: FormD
   const organizationId = orgIdSchema.safeParse(formData.get("organizationId"));
   if (!organizationId.success) return { error: "Invalid organization." };
 
-  const actor = await assertOrgRole(organizationId.data, ["PRESIDENT"]);
+  const actor = await assertOrgRole(organizationId.data, ["PRESIDENT", "VICE_PRESIDENT"]);
   const result = await revokeJoinCode(actor.id, organizationId.data);
   return result.ok ? { success: "Code revoked." } : { error: result.error };
 }

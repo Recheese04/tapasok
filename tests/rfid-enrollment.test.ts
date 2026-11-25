@@ -214,12 +214,13 @@ describe("RFID card registration: manual entry", () => {
 });
 
 describe("RFID card registration: authorization", () => {
-  it("only system administrators can scan, confirm, enter, replace or remove cards", async () => {
+  it("only system administrators and the organization's president, vice president, or secretary can manage cards", async () => {
     const { w, key, device } = await setup();
     await signInAs(w.admin.id);
     const id = await start(w.a.MEMBER.id, device.id);
     await post(key, { cardUid: "04A1B2C3" });
-    for (const who of [w.a.PRESIDENT.id, w.a.SECRETARY.id, w.a.ADVISER.id, w.a.MEMBER.id]) {
+    // Adviser, Member, Officer, Treasurer, Auditor, and another org's President are all refused
+    for (const who of [w.a.ADVISER.id, w.a.MEMBER.id, w.a.OFFICER.id, w.a.TREASURER.id, w.a.AUDITOR.id, w.presidentB.id]) {
       await signInAs(who);
       await expect(startRfidEnrollmentAction(w.a.MEMBER.id, device.id)).rejects.toBeInstanceOf(ForbiddenError);
       await expect(rfidEnrollmentStatusAction(id)).rejects.toBeInstanceOf(ForbiddenError);
@@ -230,6 +231,11 @@ describe("RFID card registration: authorization", () => {
     }
     expect((await profile(w.a.OFFICER.id)).rfidUid).toBe("AAAA1111");
     expect((await profile(w.a.MEMBER.id)).rfidUid).toBeNull();
+
+    // The organization's own Secretary can register a card for their own org's member
+    await signInAs(w.a.SECRETARY.id);
+    expect(await saveRfidManualAction({}, form({ userId: w.a.MEMBER.id, rfidUid: "04A1B2C3" }))).toEqual({ success: "Card 04A1B2C3 registered." });
+    expect((await profile(w.a.MEMBER.id)).rfidUid).toBe("04A1B2C3");
   });
 });
 

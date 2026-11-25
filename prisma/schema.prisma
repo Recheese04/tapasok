@@ -30,6 +30,7 @@ enum OrganizationStatus {
 // Role a person holds inside one organization.
 enum OrganizationRole {
   PRESIDENT
+  VICE_PRESIDENT
   TREASURER
   OFFICER
   ADVISER
@@ -63,6 +64,7 @@ model User {
   staffProfile        StaffProfile?
   photo               ProfilePhoto?
   activationTokens    ActivationToken[]
+  passwordResetTokens PasswordResetToken[]
   attendance          AttendanceRecord[]
   consequences        Consequence[]
   obligations         Obligation[]
@@ -299,6 +301,21 @@ model ActivationToken {
 
   @@index([userId])
   @@map("activation_tokens")
+}
+
+// One-time forgot-password links (SHA-256 hash only). Expire after 1 hour; single-use.
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
 }
 
 model SystemSetting {

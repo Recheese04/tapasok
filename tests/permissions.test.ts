@@ -15,7 +15,7 @@ const EXPECT: Record<OrgPermission, readonly (typeof ROLES)[number][]> = {
   "announcements.view": ALL_ROLES,
   "documents.view": ALL_ROLES,
   "attendance.view_org": ["PRESIDENT", "SECRETARY", "OFFICER", "ADVISER"],
-  "consequences.view_org": ["PRESIDENT", "SECRETARY", "OFFICER", "ADVISER"],
+  "consequences.view_org": ["PRESIDENT", "SECRETARY", "TREASURER", "OFFICER", "ADVISER"],
   "evaluations.results": ["PRESIDENT", "SECRETARY", "OFFICER", "ADVISER"],
   "fees.view_org": ["PRESIDENT", "TREASURER", "AUDITOR", "ADVISER"],
   "obligations.view_org": ["PRESIDENT", "SECRETARY", "OFFICER", "ADVISER"],

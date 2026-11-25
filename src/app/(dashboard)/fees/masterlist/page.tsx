@@ -7,6 +7,7 @@ import { FinanceNav, OrgPicker } from "@/features/finance/finance-nav";
 import { filterLabel, filterParams, parseFinanceFilter, termOptions, termSelects } from "@/features/fees/filters";
 import { masterlist, type CellStatus, type MasterlistStatus } from "@/features/fees/masterlist";
 import { PrintButton } from "@/features/fees/print-button";
+import { RemindUnpaidButton } from "@/features/fees/remind-unpaid-button";
 
 // Signed-in page (reads the session and organization finances on every request).
 export const instant = false;
@@ -28,6 +29,7 @@ export default async function MasterlistPage({ searchParams }: { searchParams: P
   const q = (sp.q ?? "").trim().slice(0, 100);
   const [terms, list] = await Promise.all([termOptions(), masterlist(orgId, filter, { q, status })]);
   const canExport = canOrg(user, "reports.finance", orgId);
+  const canManage = canOrg(user, "fees.manage", orgId);
   const exportQuery = new URLSearchParams(Object.entries({ org: orgId, ...filterParams(filter), q: q || undefined, status: status === "all" ? undefined : status }).filter((e): e is [string, string] => !!e[1])).toString();
 
   return (
@@ -35,7 +37,7 @@ export default async function MasterlistPage({ searchParams }: { searchParams: P
       <PageHeader
         title="Fees masterlist"
         subtitle={`${names.get(orgId)} · ${filterLabel(filter, terms)} · every member's fees and payments in one table.`}
-        actions={<><PrintButton />{canExport && <ButtonLink href={`/fees/masterlist/export?${exportQuery}`} variant="secondary">Download CSV</ButtonLink>}</>}
+        actions={<>{canManage && <RemindUnpaidButton organizationId={orgId} unpaidCount={list.counts.withBalance} />}<PrintButton />{canExport && <ButtonLink href={`/fees/masterlist/export?${exportQuery}`} variant="secondary">Download CSV</ButtonLink>}</>}
       />
       <div className="print:hidden"><FinanceNav current="/fees/masterlist" orgId={orgId} /></div>
       <div className="flex flex-col gap-3 print:hidden">

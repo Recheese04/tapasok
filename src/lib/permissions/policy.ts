@@ -12,54 +12,54 @@ export type PolicyUser = {
   memberships: { organizationId: string; role: OrganizationRole }[];
 };
 
-const ALL: OrganizationRole[] = ["PRESIDENT", "SECRETARY", "TREASURER", "AUDITOR", "OFFICER", "ADVISER", "MEMBER"];
+const ALL: OrganizationRole[] = ["PRESIDENT", "VICE_PRESIDENT", "SECRETARY", "TREASURER", "AUDITOR", "OFFICER", "ADVISER", "MEMBER"];
 
 export const ORG_POLICY = {
   // Reading
   "org.view": ALL,
-  "members.roster": ["PRESIDENT", "SECRETARY", "ADVISER"], // names + emails
-  "members.basic": ["PRESIDENT", "SECRETARY", "ADVISER", "OFFICER", "TREASURER", "AUDITOR"], // names + student numbers
+  "members.roster": ["PRESIDENT", "VICE_PRESIDENT", "SECRETARY", "ADVISER"], // names + emails
+  "members.basic": ["PRESIDENT", "VICE_PRESIDENT", "SECRETARY", "ADVISER", "OFFICER", "TREASURER", "AUDITOR"], // names + student numbers
   "events.view": ALL,
   "announcements.view": ALL,
   "documents.view": ALL,
-  "attendance.view_org": ["PRESIDENT", "SECRETARY", "OFFICER", "ADVISER"],
-  "obligations.view_org": ["PRESIDENT", "SECRETARY", "OFFICER", "ADVISER"],
-  "consequences.view_org": ["PRESIDENT", "SECRETARY", "OFFICER", "ADVISER"],
-  "evaluations.results": ["PRESIDENT", "SECRETARY", "OFFICER", "ADVISER"],
-  "fees.view_org": ["PRESIDENT", "TREASURER", "AUDITOR", "ADVISER"],
-  "documents.audit": ["PRESIDENT", "ADVISER"],
+  "attendance.view_org": ["PRESIDENT", "VICE_PRESIDENT", "SECRETARY", "OFFICER", "ADVISER"],
+  "obligations.view_org": ["PRESIDENT", "VICE_PRESIDENT", "SECRETARY", "OFFICER", "ADVISER"],
+  "consequences.view_org": ["PRESIDENT", "VICE_PRESIDENT", "SECRETARY", "TREASURER", "OFFICER", "ADVISER"],
+  "evaluations.results": ["PRESIDENT", "VICE_PRESIDENT", "SECRETARY", "OFFICER", "ADVISER"],
+  "fees.view_org": ["PRESIDENT", "VICE_PRESIDENT", "TREASURER", "AUDITOR", "ADVISER"],
+  "documents.audit": ["PRESIDENT", "VICE_PRESIDENT", "ADVISER"],
   // Membership
-  "members.manage": ["PRESIDENT"],
-  "joincode.manage": ["PRESIDENT"],
-  "joinrequests.review": ["PRESIDENT", "SECRETARY"],
-  // Change an existing member's position among Member, Officer, Secretary, Treasurer and Auditor. Adding or removing members
+  "members.manage": ["PRESIDENT", "VICE_PRESIDENT"],
+  "joincode.manage": ["PRESIDENT", "VICE_PRESIDENT"],
+  "joinrequests.review": ["PRESIDENT", "VICE_PRESIDENT", "SECRETARY"],
+  // Change an existing member's position among Member, Officer, Secretary, Treasurer, Auditor and Vice President. Adding or removing members
   // stays with members.manage; President and Adviser positions are assigned by a System Admin only.
-  "officers.designate": ["PRESIDENT", "ADVISER"],
+  "officers.designate": ["PRESIDENT", "VICE_PRESIDENT", "ADVISER"],
   // Events and attendance
-  "events.manage": ["PRESIDENT", "SECRETARY", "OFFICER"],
-  "attendance.scan": ["PRESIDENT", "SECRETARY", "OFFICER"],
-  "attendance.manual": ["PRESIDENT", "SECRETARY"], // manual entry, corrections, finalizing sessions
-  "attendance.excuse": ["PRESIDENT", "SECRETARY"],
-  "devices.manage": ["PRESIDENT", "SECRETARY"],
+  "events.manage": ["PRESIDENT", "VICE_PRESIDENT", "SECRETARY", "OFFICER"],
+  "attendance.scan": ["PRESIDENT", "VICE_PRESIDENT", "SECRETARY", "OFFICER"],
+  "attendance.manual": ["PRESIDENT", "VICE_PRESIDENT", "SECRETARY"], // manual entry, corrections, finalizing sessions
+  "attendance.excuse": ["PRESIDENT", "VICE_PRESIDENT", "SECRETARY"],
+  "devices.manage": ["PRESIDENT", "VICE_PRESIDENT", "SECRETARY"],
   // Announcements and records
-  "announcements.manage": ["PRESIDENT", "SECRETARY"],
-  "documents.manage": ["PRESIDENT", "SECRETARY"],
+  "announcements.manage": ["PRESIDENT", "VICE_PRESIDENT", "SECRETARY"],
+  "documents.manage": ["PRESIDENT", "VICE_PRESIDENT", "SECRETARY"],
   // Obligations, consequences, evaluations, finance
-  "obligations.manage": ["PRESIDENT", "SECRETARY", "OFFICER"], // assign, verify completion, cancel
-  "consequences.rules": ["PRESIDENT", "SECRETARY"], // create, edit, activate/deactivate and delete consequence rules
-  "consequences.manage": ["PRESIDENT"], // record, review and correct consequences
-  "consequences.waive": ["PRESIDENT"],
-  "evaluations.manage": ["PRESIDENT", "SECRETARY", "OFFICER"],
-  "fees.manage": ["PRESIDENT", "TREASURER"], // create fees, assess, record cash, verify digital payments, adjust, void
+  "obligations.manage": ["PRESIDENT", "VICE_PRESIDENT", "SECRETARY", "OFFICER"], // assign, verify completion, cancel
+  "consequences.rules": ["PRESIDENT", "VICE_PRESIDENT", "SECRETARY"], // create, edit, activate/deactivate and delete consequence rules
+  "consequences.manage": ["PRESIDENT", "VICE_PRESIDENT"], // record, review and correct consequences
+  "consequences.waive": ["PRESIDENT", "VICE_PRESIDENT"],
+  "evaluations.manage": ["PRESIDENT", "VICE_PRESIDENT", "SECRETARY", "OFFICER"],
+  "fees.manage": ["PRESIDENT", "VICE_PRESIDENT", "TREASURER"], // create fees, assess, record cash, verify digital payments, adjust, void
   // Organization funds (expenses and other money received). Independent approval: the Treasurer records, the President
-  // approves, rejects or reverses, and nobody decides on a record they recorded themselves (also a database constraint).
+  // or Vice President approves, rejects or reverses, and nobody decides on a record they recorded themselves (also a database constraint).
   // Viewing uses fees.view_org, so the Auditor and Adviser can read everything but change nothing.
   "expenses.record": ["TREASURER"],
-  "expenses.approve": ["PRESIDENT"],
+  "expenses.approve": ["PRESIDENT", "VICE_PRESIDENT"],
   // Reports
-  "reports.attendance": ["PRESIDENT", "SECRETARY", "OFFICER", "ADVISER"],
-  "reports.consequences": ["PRESIDENT", "ADVISER"],
-  "reports.finance": ["PRESIDENT", "TREASURER", "AUDITOR", "ADVISER"],
+  "reports.attendance": ["PRESIDENT", "VICE_PRESIDENT", "SECRETARY", "OFFICER", "ADVISER"],
+  "reports.consequences": ["PRESIDENT", "VICE_PRESIDENT", "ADVISER"],
+  "reports.finance": ["PRESIDENT", "VICE_PRESIDENT", "TREASURER", "AUDITOR", "ADVISER"],
 } as const satisfies Record<string, readonly OrganizationRole[]>;
 
 /** Capabilities that only read. Every other capability changes data and must not include the Adviser, except
@@ -74,7 +74,7 @@ export const READ_ONLY_CAPABILITIES = [
 export const ADVISER_WRITE_EXCEPTIONS = ["officers.designate"] as const satisfies readonly (keyof typeof ORG_POLICY)[];
 
 /** Positions that officers.designate may set or change (both the current and the new position must be one of these). */
-export const DESIGNATABLE_ROLES: OrganizationRole[] = ["MEMBER", "OFFICER", "SECRETARY", "TREASURER", "AUDITOR"];
+export const DESIGNATABLE_ROLES: OrganizationRole[] = ["MEMBER", "OFFICER", "SECRETARY", "TREASURER", "AUDITOR", "VICE_PRESIDENT"];
 
 export type OrgPermission = keyof typeof ORG_POLICY;
 

@@ -20,6 +20,7 @@ export function AddMemberForm({ organizationId, canAssignPrivileged }: { organiz
           <option value="SECRETARY">Secretary</option>
           <option value="TREASURER">Treasurer</option>
           <option value="AUDITOR">Auditor</option>
+          <option value="VICE_PRESIDENT">Vice President</option>
           {canAssignPrivileged && <option value="ADVISER">Adviser</option>}
           {canAssignPrivileged && <option value="PRESIDENT">President</option>}
         </select>

@@ -17,7 +17,7 @@ export const organizationSchema = z.object({
   adviserEmail: z.string().trim().toLowerCase().max(254).transform((v) => v || null),
 });
 
-export const memberRoles = ["PRESIDENT", "SECRETARY", "TREASURER", "AUDITOR", "OFFICER", "ADVISER", "MEMBER"] as const;
+export const memberRoles = ["PRESIDENT", "VICE_PRESIDENT", "SECRETARY", "TREASURER", "AUDITOR", "OFFICER", "ADVISER", "MEMBER"] as const;
 
 export const addMemberSchema = z.object({
   organizationId: z.uuid(),

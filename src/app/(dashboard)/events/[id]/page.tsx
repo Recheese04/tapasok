@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth/dal";
 import { canOrg } from "@/lib/permissions";
 import { formatDateTime } from "@/lib/format";
 import { getEventForViewer } from "@/features/events/queries";
+import { getEventCertificate } from "@/features/events/certificate";
 import { deleteEventAction, setEventStatusAction } from "@/features/events/actions";
 import { EventEditModal, EventQrModal } from "@/features/events/event-modals";
 import { EVENT_TONE, eventStatusLabel } from "@/features/events/constants";
@@ -28,6 +29,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const data = await getEventForViewer(user, id);
   if (!data) notFound();
   const { event, attendanceCount, myRecords, creatorName } = data;
+  const certificate = event.status === "PUBLISHED" ? await getEventCertificate(user, event.id) : null;
 
   const manage = canOrg(user, "events.manage", event.organizationId);
   const scan = canOrg(user, "attendance.scan", event.organizationId);
@@ -129,6 +131,21 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           </form>
         ) : <p className="text-sm text-muted">{results ? "No evaluation yet." : "No evaluation for this event."}</p>}
       </Card>
+
+      {certificate && (certificate.eligible || certificate.reason !== "not_found") && (
+        <Card title="E-Certificate">
+          {certificate.eligible ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-muted">Your Certificate of Participation is ready ({certificate.certificateCode}).</p>
+              <ButtonLink href={`/events/${event.id}/certificate`} variant="primary">View / Download E-Certificate</ButtonLink>
+            </div>
+          ) : certificate.reason === "evaluation_required" ? (
+            <p className="text-sm text-muted">Complete the event evaluation above to unlock your E-Certificate.</p>
+          ) : (
+            <p className="text-sm text-muted">Attend this event to unlock your E-Certificate.</p>
+          )}
+        </Card>
+      )}
 
       {/* One dialog at a time: Edit event or QR Code, never both. */}
       {sp.edit === "1" ? <EventEditModal user={user} eventId={event.id} closeHref={here} />

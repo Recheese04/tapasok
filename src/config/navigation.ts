@@ -54,7 +54,7 @@ const RULES: Rule[] = [
   { label: "Attendance Records", href: "/attendance/records", section: "manage", visible: orgPerm("attendance.view_org") },
   { label: "Manage Consequences", href: "/consequences/manage", section: "manage", visible: orgPerm("consequences.view_org") },
   { label: "Members & Organizations", href: "/organizations/manage", section: "manage", visible: orgPerm("members.basic") },
-  { label: "Fees & Payments", href: "/fees/manage", also: ["/fees/expenses", "/fees/report", "/fees/audit"], section: "manage", visible: orgPerm("fees.view_org") },
+  { label: "Fees & Payments", href: "/fees/manage", also: ["/fees/masterlist", "/fees/expenses", "/fees/report", "/fees/audit"], section: "manage", visible: orgPerm("fees.view_org") },
 
   { label: "Events", href: "/events", section: "account", visible: anyOrg },
   { label: "Scan Attendance QR", href: "/attendance/scan", section: "account", visible: attendee },

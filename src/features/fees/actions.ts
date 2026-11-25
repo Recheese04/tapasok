@@ -6,8 +6,12 @@ import { db } from "@/lib/database/client";
 import { requireUser } from "@/lib/auth/dal";
 import { finAudit } from "@/features/finance/audit";
 import { assertOrgPermission } from "@/lib/permissions";
+import { formatPeso } from "@/lib/format";
+import { sendEmail, isEmailConfigured } from "@/lib/email";
+import { notify } from "@/features/notifications/service";
 import { checkUpload, saveBytes } from "@/features/documents/storage";
 import { CREATABLE_KINDS } from "./labels";
+import { ledger } from "./ledger";
 import { assessMember, assignFeeToMembers, createFeeType, adjustLedger, parseAmount, recordPayment, submitDigitalPayment, verifyPayment, voidPayment } from "./service";
 
 export type FeeState = { error?: string; success?: string };
@@ -230,4 +234,68 @@ export async function deleteFeeTypeAction(fd: FormData) {
     await tx.auditLog.create({ data: { actorUserId: actor.id, action: "fee_type.delete", targetType: "fee_type", targetId: id.data } });
     await finAudit(tx, { organizationId: fee.organizationId, action: "fee_type.delete", entityType: "fee_type", entityId: id.data, amount: gone.amount, actorId: actor.id, before: { name: gone.name, amount: gone.amount.toFixed(2) }, reason: "Never assessed to anyone" });
   });
+}
+
+/** Sends an in-app notification (and email when SMTP is configured) to every active member with an unpaid balance. */
+export async function remindUnpaidMembersAction(_prev: FeeState, fd: FormData): Promise<FeeState> {
+  const orgId = uuid.safeParse(fd.get("organizationId"));
+  if (!orgId.success) return { error: "Choose an organization." };
+  const actor = await assertOrgPermission("fees.manage", orgId.data);
+
+  const org = await db.organization.findUnique({ where: { id: orgId.data }, select: { name: true } });
+  if (!org) return { error: "Organization not found." };
+
+  const fees = await db.studentFee.findMany({
+    where: { organizationId: orgId.data, user: { status: { not: "DISABLED" } } },
+    include: {
+      user: { select: { id: true, firstName: true, email: true } },
+      adjustments: { select: { amount: true } },
+      payments: { select: { amount: true, status: true, voidedAt: true } },
+    },
+  });
+
+  const owedByUser = new Map<string, { firstName: string; email: string; total: Prisma.Decimal; count: number }>();
+  for (const f of fees) {
+    const { balance } = ledger(f);
+    if (balance.lte(0)) continue;
+    const prev = owedByUser.get(f.userId);
+    if (prev) {
+      prev.total = prev.total.add(balance);
+      prev.count += 1;
+    } else {
+      owedByUser.set(f.userId, { firstName: f.user.firstName, email: f.user.email, total: balance, count: 1 });
+    }
+  }
+
+  if (owedByUser.size === 0) return { error: "All members are already settled — no unpaid balances to remind." };
+
+  const emailReady = isEmailConfigured();
+  let emailed = 0;
+  for (const [userId, info] of owedByUser) {
+    const amountStr = formatPeso(info.total.toString());
+    const itemLabel = `${info.count} unpaid item${info.count === 1 ? "" : "s"}`;
+    await notify([userId], {
+      kind: "fee_reminder",
+      title: `Payment reminder from ${org.name}`,
+      body: `You have an outstanding balance of ${amountStr} (${itemLabel}). Open My Fees & Payments to settle or submit proof.`,
+      href: "/fees",
+    });
+    if (emailReady) {
+      const mail = await sendEmail({
+        to: info.email,
+        subject: `Payment reminder — ${org.name} (${amountStr})`,
+        text: `Hi ${info.firstName},\n\nThis is a friendly reminder from ${org.name} that you currently have an outstanding balance of ${amountStr} (${itemLabel}) on Tapasok.\n\nSign in to Tapasok and open My Fees & Payments to settle your balance or submit proof of payment.`,
+      });
+      if (mail.sent) emailed++;
+    }
+  }
+
+  await db.auditLog.create({
+    data: { actorUserId: actor.id, action: "fee.remind_unpaid", targetType: "organization", targetId: orgId.data, metadata: { count: owedByUser.size, emailed } },
+  });
+
+  const n = owedByUser.size;
+  return {
+    success: `Sent payment reminder${n === 1 ? "" : "s"} to ${n} member${n === 1 ? "" : "s"}${emailed > 0 ? ` (${emailed} emailed)` : ""}.`,
+  };
 }
