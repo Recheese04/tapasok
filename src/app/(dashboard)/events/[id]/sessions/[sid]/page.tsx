@@ -32,17 +32,20 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       {can.scan && <SessionQrPanel sessionId={session.id} active={session.active} finalized={!!session.finalizedAt} published={event.status === "PUBLISHED"} />}
       <p className="text-sm text-muted">Present {count("PRESENT")} · Late {count("LATE")} · Absent {count("ABSENT")} · Excused {count("EXCUSED")} · Not yet recorded {rows.filter((r) => !r.record).length}</p>
       {rows.length === 0 ? <EmptyState title="No expected attendees" hint="Check the event's target groups and the organization's members." /> : (
-        <Table head={["Student", "Student no.", "Status", "How / when", "Actions"]}>
+        <Table head={["Student", "Student no.", "Status", "How / when", "Reason", ...(can.manual || can.excuse ? ["Actions"] : [])]}>
           {rows.map((r) => (
             <tr key={r.userId}>
               <Td>{r.name}{!r.expected && <div className="text-xs text-muted">Not on the attendee list</div>}</Td>
               <Td>{r.studentNumber ?? "—"}</Td>
               <Td>{r.record ? <Badge tone={TONE[r.record.status]}>{eventStatusLabel(r.record.status)}</Badge> : <span className="text-muted">Not recorded</span>}</Td>
-              <Td>{r.record ? <>{SOURCE[r.record.source]}<div className="text-xs text-muted">{formatDateTime(r.record.at)}{r.record.remark ? ` · ${r.record.remark}` : ""}</div></> : "—"}</Td>
-              <Td>
-                {r.record ? <AdjustForm recordId={r.record.id} name={r.name} canManual={can.manual} canExcuse={can.excuse} current={r.record.status} />
-                  : can.manual && event.status === "PUBLISHED" ? <ManualEntryForm sessionId={session.id} userId={r.userId} name={r.name} /> : null}
-              </Td>
+              <Td>{r.record ? <>{SOURCE[r.record.source]}<div className="text-xs text-muted">{formatDateTime(r.record.at)}</div></> : "—"}</Td>
+              <Td className="max-w-xs">{r.record?.remark ? <span className="whitespace-pre-line break-words">{r.record.remark}</span> : <span className="text-muted">—</span>}</Td>
+              {(can.manual || can.excuse) && (
+                <Td>
+                  {r.record ? <AdjustForm recordId={r.record.id} name={r.name} canManual={can.manual} canExcuse={can.excuse} current={r.record.status} />
+                    : can.manual && event.status === "PUBLISHED" ? <ManualEntryForm sessionId={session.id} userId={r.userId} name={r.name} /> : null}
+                </Td>
+              )}
             </tr>
           ))}
         </Table>

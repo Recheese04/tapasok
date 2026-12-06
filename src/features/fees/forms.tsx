@@ -135,7 +135,7 @@ function FeeTypeEditForm({ feeTypeId, name, amount, dueDate, description }: FeeE
       <Field id={`ft-amount-${feeTypeId}`} label="Amount (PHP)"><input id={`ft-amount-${feeTypeId}`} name="amount" required inputMode="decimal" defaultValue={amount} className={inputClass} /></Field>
       <Field id={`ft-due-${feeTypeId}`} label="Due date (optional)"><input id={`ft-due-${feeTypeId}`} name="dueDate" type="date" defaultValue={dueDate} className={inputClass} /></Field>
       <Field id={`ft-desc-${feeTypeId}`} label="Notes (optional)"><input id={`ft-desc-${feeTypeId}`} name="description" defaultValue={description} className={inputClass} /></Field>
-      <p className="text-sm text-muted sm:col-span-2">Members already assessed keep the amount they were assessed; the new amount applies from now on.</p>
+      <p className="text-sm text-muted sm:col-span-2">Members already charged keep their original amount; the new amount applies to future charges.</p>
       <button type="submit" disabled={pending} className={`${primaryButton} sm:col-span-2`}>{pending ? "Saving…" : "Save fee"}</button>
     </form>
   );

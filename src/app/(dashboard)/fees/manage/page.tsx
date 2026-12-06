@@ -11,7 +11,7 @@ import { formatDate, formatDateTime, formatPeso } from "@/lib/format";
 import { deleteFeeTypeAction, setFeeTypeActiveAction, verifyPaymentAction, voidPaymentAction } from "@/features/fees/actions";
 import { ledger } from "@/features/fees/ledger";
 import { FEE_KIND } from "@/features/fees/labels";
-import { AdjustForm, ApplyToAllButton, AssessMemberForm, FeeTypeEdit, FeeTypeForm, PaymentForm } from "@/features/fees/forms";
+import { AdjustForm, ApplyToAllButton, FeeTypeEdit, FeeTypeForm, PaymentForm } from "@/features/fees/forms";
 import { applyPreview } from "@/features/fees/service";
 import { FinanceNav } from "@/features/finance/finance-nav";
 import { fundSummary } from "@/features/finance/funds";
@@ -170,7 +170,6 @@ export default async function ManageFeesPage({ searchParams }: { searchParams: P
                     {manage && t.active && (
                       <div className="flex flex-wrap items-center gap-3">
                         {org.previews.get(t.id) && <ApplyToAllButton preview={org.previews.get(t.id)!} />}
-                        <AssessMemberForm feeTypeId={t.id} />
                       </div>
                     )}
                   </li>

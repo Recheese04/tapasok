@@ -43,7 +43,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     <Page>
       <PageHeader
         title="Expenses & funds"
-        subtitle="Money the organization spent and money received besides member fees. Records count only after the President approves them."
+        subtitle="Money the organization spent and money received besides member fees. Records count only after the President or Vice President approves them."
         actions={canRecord ? (
           <>
             <ModalButton label="+ Record expense" variant="primary" title="Record an expense" description={names.get(orgId)} size="lg"><RecordFundForm organizationId={orgId} type="EXPENSE" /></ModalButton>

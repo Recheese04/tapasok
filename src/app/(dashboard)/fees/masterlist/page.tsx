@@ -15,7 +15,7 @@ export const instant = false;
 type Sp = { org?: string; sy?: string; sem?: string; yl?: string; q?: string; status?: string };
 const TONE: Record<CellStatus, "green" | "amber" | "red" | "gray"> = { PAID: "green", PARTIAL: "amber", UNPAID: "red", CREDIT: "gray" };
 const LABEL: Record<CellStatus, string> = { PAID: "Paid", PARTIAL: "Partial", UNPAID: "Unpaid", CREDIT: "Overpaid" };
-const STATUSES: [MasterlistStatus, string][] = [["all", "Everyone"], ["paid", "Fully paid"], ["balance", "With balance"], ["none", "Nothing assessed"]];
+const STATUSES: [MasterlistStatus, string][] = [["all", "Everyone"], ["paid", "Fully paid"], ["balance", "With balance"], ["none", "No fees charged"]];
 
 /** Every member's fees in one table, by school year, semester and year level (fees.view_org). */
 export default async function MasterlistPage({ searchParams }: { searchParams: Promise<Sp> }) {
@@ -51,8 +51,8 @@ export default async function MasterlistPage({ searchParams }: { searchParams: P
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card title="Members"><p className="text-2xl font-semibold">{list.counts.members}</p><p className="text-xs text-muted">{list.counts.notAssessed} with nothing assessed</p></Card>
-        <Card title="Fully paid"><p className="text-2xl font-semibold text-success">{list.counts.fullyPaid}</p><p className="text-xs text-muted">of {list.counts.members - list.counts.notAssessed} assessed</p></Card>
+        <Card title="Members"><p className="text-2xl font-semibold">{list.counts.members}</p><p className="text-xs text-muted">{list.counts.notAssessed} with no fees charged</p></Card>
+        <Card title="Fully paid"><p className="text-2xl font-semibold text-success">{list.counts.fullyPaid}</p><p className="text-xs text-muted">of {list.counts.members - list.counts.notAssessed} charged</p></Card>
         <Card title="With balance"><p className="text-2xl font-semibold text-danger">{list.counts.withBalance}</p><p className="text-xs text-muted">Unpaid or partly paid</p></Card>
         <Card title="Collected"><p className="text-2xl font-semibold">{formatPeso(list.totals.paid.toString())}</p><p className="text-xs text-muted">of {formatPeso(list.totals.due.toString())} · {formatPeso(list.totals.balance.toString())} outstanding</p></Card>
       </div>
@@ -97,13 +97,13 @@ export default async function MasterlistPage({ searchParams }: { searchParams: P
                             <span className="block">{formatPeso(cell.paid.toString())}</span>
                             <span className={`block text-xs ${cell.balance.gt(0) ? "text-danger" : "text-success"}`}>{cell.balance.gt(0) ? `${formatPeso(cell.balance.toString())} left` : LABEL[cell.status]}</span>
                           </>
-                        ) : <span className="text-muted" title="Not assessed">—</span>}
+                        ) : <span className="text-muted" title="Not charged">—</span>}
                       </td>
                     );
                   })}
                   <td className="px-3 py-2.5 text-right font-medium tabular-nums">{formatPeso(r.paid.toString())}</td>
                   <td className={`px-3 py-2.5 text-right font-medium tabular-nums ${r.balance.gt(0) ? "text-danger" : ""}`}>{formatPeso(r.balance.toString())}</td>
-                  <td className="px-3 py-2.5">{r.status ? <Badge tone={TONE[r.status]}>{LABEL[r.status]}</Badge> : <span className="text-xs text-muted">Nothing assessed</span>}</td>
+                  <td className="px-3 py-2.5">{r.status ? <Badge tone={TONE[r.status]}>{LABEL[r.status]}</Badge> : <span className="text-xs text-muted">No fees charged</span>}</td>
                 </tr>
               ))}
             </tbody>
@@ -129,7 +129,7 @@ export default async function MasterlistPage({ searchParams }: { searchParams: P
           </table>
         </div>
       )}
-      <p className="text-xs text-muted print:hidden">Amounts follow the ledger: amount due plus adjustments, minus confirmed payments. Payments waiting for verification are not counted yet. Advisers are not listed because they are not assessed fees.</p>
+      <p className="text-xs text-muted print:hidden">Amounts follow the ledger: amount due plus adjustments, minus confirmed payments. Payments waiting for verification are not counted yet. Advisers are not listed because they are not charged member fees.</p>
     </Page>
   );
 }

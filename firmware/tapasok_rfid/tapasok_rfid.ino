@@ -130,8 +130,8 @@ emyPxgcYxn/eR44/KJ4EBs+lVDR3veyJm+kXQ99b21/+jh5Xos1AnX5iItreGCc=
 
 // ---------------------------------------------------------------- SETTINGS (edit these)
 
-const char *WIFI_SSID     = "YOUR_WIFI_SSID";
-const char *WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
+const char *WIFI_SSID     = "witwiw";
+const char *WIFI_PASSWORD = "12345678";
 
 // The device key shown ONCE when the terminal is added in Tapasok (Attendance > Records > RFID terminals).
 // It starts with "tpd_". Treat it like a password.
@@ -176,7 +176,7 @@ const char *QUEUE_PATH      = "/queue.tsv";
 const char *QUEUE_TMP_PATH  = "/queue.tmp";
 const char *LOST_TIME_PATH  = "/lost_time.tsv";
 const int   SYNC_BATCH_SIZE = 10;          // 10 taps per HTTPS POST keeps BearSSL RAM safe
-const unsigned long WIFI_RETRY_MS  = 15000;
+const unsigned long WIFI_RETRY_MS  = 30000;
 const unsigned long SYNC_RETRY_MS  = 20000;
 const unsigned long CLOCK_MIN_EPOCH = 1700000000UL;
 
@@ -430,8 +430,37 @@ int jsonInt(const String &body, const char *key) {
 
 // ---------------------------------------------------------------- WI-FI, CLOCK, READER
 
+const char *wifiStatusText(wl_status_t st) {
+  switch (st) {
+    case WL_CONNECTED:       return "connected";
+    case WL_NO_SSID_AVAIL:   return "SSID not found (make sure hotspot is 2.4 GHz, not 5 GHz)";
+    case WL_WRONG_PASSWORD:  return "wrong password";
+    case WL_CONNECT_FAILED:  return "connect failed (use WPA2, not WPA3-only)";
+    case WL_IDLE_STATUS:     return "idle";
+    case WL_DISCONNECTED:    return "disconnected / trying to connect";
+    default:                 return "not connected";
+  }
+}
+
+void scanWiFiNetworks() {
+  Serial.println(F("Scanning nearby 2.4 GHz Wi-Fi networks..."));
+  int n = WiFi.scanNetworks();
+  if (n <= 0) {
+    Serial.println(F("No 2.4 GHz networks found."));
+    return;
+  }
+  for (int i = 0; i < n; i++) {
+    Serial.print(F("  ")); Serial.print(i + 1); Serial.print(F(". "));
+    Serial.print(WiFi.SSID(i));
+    Serial.print(F("  (")); Serial.print(WiFi.RSSI(i)); Serial.println(F(" dBm)"));
+  }
+  WiFi.scanDelete();
+}
+
 void startWiFiInitial() {
   WiFi.persistent(false);
+  WiFi.mode(WIFI_OFF);
+  delay(200);
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
   WiFi.setSleepMode(WIFI_NONE_SLEEP);
@@ -439,9 +468,9 @@ void startWiFiInitial() {
   Serial.println(WIFI_SSID);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
-  // Wait up to 8 seconds at boot; if there is no Wi-Fi at the venue, switch straight to Offline Mode.
+  // Wait up to 12 seconds at boot; if there is no Wi-Fi at the venue, switch straight to Offline Mode.
   unsigned long start = millis();
-  while (WiFi.status() != WL_CONNECTED && (millis() - start < 8000)) {
+  while (WiFi.status() != WL_CONNECTED && (millis() - start < 12000)) {
     delay(400);
     Serial.print(F("."));
   }
@@ -452,7 +481,9 @@ void startWiFiInitial() {
     Serial.print(F("Connected. IP address: "));
     Serial.println(WiFi.localIP());
   } else {
-    Serial.println(F("No Wi-Fi right now -> OFFLINE MODE active. Taps will be saved and auto-synced later."));
+    Serial.print(F("No Wi-Fi right now ("));
+    Serial.print(wifiStatusText(WiFi.status()));
+    Serial.println(F(") -> OFFLINE MODE active. Taps will be saved and auto-synced later."));
   }
 }
 
@@ -759,6 +790,7 @@ void printHelp() {
   Serial.println(F("  queue                  show pending offline taps"));
   Serial.println(F("  sync                   upload queued offline taps now"));
   Serial.println(F("  clearqueue             delete all queued offline taps"));
+  Serial.println(F("  wifi                   scan nearby 2.4 GHz Wi-Fi networks"));
   Serial.println(F("  status                 show Wi-Fi, time, reader, session and queue"));
   Serial.println(F("  help                   show this list"));
 }
@@ -766,7 +798,7 @@ void printHelp() {
 void printStatus() {
   Serial.println(F("\n---- STATUS ----"));
   Serial.print(F("Mode      : ")); Serial.println(WiFi.status() == WL_CONNECTED ? F("ONLINE") : F("OFFLINE (saving taps locally)"));
-  Serial.print(F("Wi-Fi     : ")); Serial.println(WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : String("not connected"));
+  Serial.print(F("Wi-Fi     : ")); Serial.println(WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : String(wifiStatusText(WiFi.status())));
   Serial.print(F("Clock set : ")); Serial.println(clockReady() ? F("yes") : F("not yet (using uptime until Wi-Fi connects)"));
   Serial.print(F("Reader    : 0x")); Serial.println(mfrc522.PCD_ReadRegister(mfrc522.VersionReg), HEX);
   Serial.print(F("Pinned    : ")); Serial.println(sessionId[0] ? sessionId : "none (automatic)");
@@ -785,6 +817,7 @@ void handleSerial() {
 
   if (lower == "help") printHelp();
   else if (lower == "status") printStatus();
+  else if (lower == "wifi") scanWiFiNetworks();
   else if (lower == "queue") {
     Serial.print(F("Pending offline taps: ")); Serial.println(queueCount);
   } else if (lower == "sync") {

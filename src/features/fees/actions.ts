@@ -40,7 +40,7 @@ export async function createFeeTypeAction(_prev: FeeState, fd: FormData): Promis
     name: name.data, amount, dueDate, kind: kind.data, eventId: kind.data === "EVENT_CONTRIBUTION" && eventId.success ? eventId.data || null : null,
     description: (fd.get("description") ?? "").toString().trim().slice(0, 300) || null,
   });
-  return res.ok ? { success: "Fee created. Assess it to members from the list below." } : { error: res.error };
+  return res.ok ? { success: "Fee created. Apply it to members from the list below." } : { error: res.error };
 }
 
 async function feeTypeOrg(feeTypeId: string) {
