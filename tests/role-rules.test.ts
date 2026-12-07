@@ -309,10 +309,15 @@ describe("the Adviser is strictly read-only", () => {
     expect(await change(w.a.SECRETARY.id, "TREASURER")).toEqual({});
     expect(await change(w.a.OFFICER.id, "MEMBER")).toEqual({});
     expect(await role(w.a.OFFICER.id)).toBe("MEMBER");
-    // never the President or Adviser positions, in either direction
-    expect((await change(w.a.MEMBER.id, "PRESIDENT")).error).toBeTruthy();
+    // never the Adviser position, in either direction; can transition President (one active president at a time)
     expect((await change(w.a.MEMBER.id, "ADVISER")).error).toBeTruthy();
-    expect((await change(w.a.PRESIDENT.id, "MEMBER")).error).toBeTruthy();
+    expect((await change(w.a.MEMBER.id, "PRESIDENT")).error).toMatch(/already has a President/);
+    expect(await change(w.a.PRESIDENT.id, "MEMBER")).toEqual({});
+    expect(await change(w.a.MEMBER.id, "PRESIDENT")).toEqual({});
+    expect(await role(w.a.MEMBER.id)).toBe("PRESIDENT");
+    // restore original President so the rest of the test stays consistent
+    expect(await change(w.a.MEMBER.id, "OFFICER")).toEqual({});
+    expect(await change(w.a.PRESIDENT.id, "PRESIDENT")).toEqual({});
     expect(await role(w.a.PRESIDENT.id)).toBe("PRESIDENT");
     // not in another organization, and still no adding or removing members
     await expect(change(w.memberB.id, "OFFICER", w.orgB.id)).rejects.toBeInstanceOf(ForbiddenError);
@@ -320,9 +325,9 @@ describe("the Adviser is strictly read-only", () => {
     await expect(addMemberAction({}, form({ organizationId: w.orgA.id, email: outsider.email, role: "MEMBER", title: "" }))).rejects.toBeInstanceOf(ForbiddenError);
     expect(await db.organizationMember.count({ where: { userId: outsider.id } })).toBe(0);
     await expect(endMembershipAction(form({ organizationId: w.orgA.id, membershipId: await mid(w.a.AUDITOR.id) }))).rejects.toBeInstanceOf(ForbiddenError);
-    // history and audit: the old position is ended, a new one started, and the change is recorded in the adviser's name
-    expect(await db.organizationMember.count({ where: { userId: w.a.MEMBER.id, organizationId: w.orgA.id } })).toBe(2);
-    expect(await db.auditLog.count({ where: { actorUserId: w.a.ADVISER.id, action: "membership.role_change" } })).toBe(3);
+    // history and audit: old positions are ended, new ones started, and every change is recorded in the adviser's name
+    expect(await db.organizationMember.count({ where: { userId: w.a.MEMBER.id, organizationId: w.orgA.id } })).toBe(4);
+    expect(await db.auditLog.count({ where: { actorUserId: w.a.ADVISER.id, action: "membership.role_change" } })).toBe(7);
 
     // other positions still cannot change positions; the President still can
     for (const r of ["SECRETARY", "TREASURER", "AUDITOR", "OFFICER"] as const) {

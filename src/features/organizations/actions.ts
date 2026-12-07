@@ -116,13 +116,15 @@ export async function changeMemberRoleAction(formData: FormData): Promise<{ erro
   const role = z.enum(["PRESIDENT", "VICE_PRESIDENT", "SECRETARY", "TREASURER", "AUDITOR", "OFFICER", "ADVISER", "MEMBER"]).parse(formData.get("role")) as OrganizationRole;
   const user = await requireUser();
   const manager = hasOrgRole(user, organizationId, ["PRESIDENT", "VICE_PRESIDENT"]); // includes System Admin
+  const adviser = !isSystemAdmin(user) && user.memberships.some((m) => m.organizationId === organizationId && m.role === "ADVISER");
   const actor = manager ? user : await assertOrgPermission("officers.designate", organizationId);
 
   const current = await db.organizationMember.findFirst({ where: { id: membershipId, organizationId, endedAt: null } });
   if (!current) return { error: "That member was not found." };
   if (current.role === role) return {};
-  if (!isSystemAdmin(actor) && (ADMIN_ONLY_ROLES.includes(role) || ADMIN_ONLY_ROLES.includes(current.role))) return { error: "Only a System Admin assigns the President and the Adviser." };
-  if (!manager && (!DESIGNATABLE_ROLES.includes(role) || !DESIGNATABLE_ROLES.includes(current.role))) return { error: "You can only set Member, Officer, Secretary, Treasurer or Auditor." };
+  if (!isSystemAdmin(actor) && (role === "ADVISER" || current.role === "ADVISER")) return { error: "Only a System Admin assigns the Adviser." };
+  if (!isSystemAdmin(actor) && !adviser && (role === "PRESIDENT" || current.role === "PRESIDENT")) return { error: "Only a System Admin or the organization's Adviser assigns the President." };
+  if (!manager && (!DESIGNATABLE_ROLES.includes(role) || !DESIGNATABLE_ROLES.includes(current.role))) return { error: "You can only set Member, Officer, Secretary, Treasurer, Auditor, Vice President or President." };
 
   try {
     await db.$transaction([
@@ -132,7 +134,7 @@ export async function changeMemberRoleAction(formData: FormData): Promise<{ erro
     ]);
   } catch (e) {
     if (!isUniqueViolation(e)) throw e; // e.g. the organization already has a president
-    return { error: "That position could not be assigned." };
+    return { error: role === "PRESIDENT" ? "This organization already has a President. Change the current President's position first." : "That position could not be assigned." };
   }
   return {};
 }

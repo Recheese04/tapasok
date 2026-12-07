@@ -73,8 +73,8 @@ export const READ_ONLY_CAPABILITIES = [
 /** The only data-changing capabilities the Adviser holds, approved explicitly. */
 export const ADVISER_WRITE_EXCEPTIONS = ["officers.designate"] as const satisfies readonly (keyof typeof ORG_POLICY)[];
 
-/** Positions that officers.designate may set or change (both the current and the new position must be one of these). */
-export const DESIGNATABLE_ROLES: OrganizationRole[] = ["MEMBER", "OFFICER", "SECRETARY", "TREASURER", "AUDITOR", "VICE_PRESIDENT"];
+/** Positions that officers.designate (the Adviser) may set or change. Adviser remains System Admin only. */
+export const DESIGNATABLE_ROLES: OrganizationRole[] = ["MEMBER", "OFFICER", "SECRETARY", "TREASURER", "AUDITOR", "VICE_PRESIDENT", "PRESIDENT"];
 
 export type OrgPermission = keyof typeof ORG_POLICY;
 
