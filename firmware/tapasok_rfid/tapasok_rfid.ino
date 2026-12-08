@@ -130,8 +130,8 @@ emyPxgcYxn/eR44/KJ4EBs+lVDR3veyJm+kXQ99b21/+jh5Xos1AnX5iItreGCc=
 
 // ---------------------------------------------------------------- SETTINGS (edit these)
 
-const char *WIFI_SSID     = "witwiw";
-const char *WIFI_PASSWORD = "12345678";
+const char *WIFI_SSID     = "Evie Netw";
+const char *WIFI_PASSWORD = "12345may";
 
 // The device key shown ONCE when the terminal is added in Tapasok (Attendance > Records > RFID terminals).
 // It starts with "tpd_". Treat it like a password.
